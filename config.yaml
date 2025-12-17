@@ -1,0 +1,103 @@
+# =============================================================================
+# SERVICE RELIABILITY MONITORING TOOL - CONFIGURATION
+# =============================================================================
+# This file defines services to monitor and their reliability objectives.
+#
+# KEY CONCEPTS:
+# - SLI (Service Level Indicator): What we measure (availability, latency)
+# - SLO (Service Level Objective): The target for that measurement
+# - Error Budget: Allowable unreliability (1 - SLO target)
+# =============================================================================
+
+# Global monitoring settings
+global:
+  check_interval_seconds: 10     # How often to probe services
+  metrics_retention_minutes: 60  # How long to keep metrics in memory
+
+# =============================================================================
+# SERVICE DEFINITIONS
+# =============================================================================
+# Each service specifies:
+#   - name: Human-readable identifier
+#   - url: HTTP endpoint to check
+#   - timeout_seconds: Max time to wait for response
+#   - slo: Service Level Objectives
+#       - availability_target: Required uptime (0.0 to 1.0)
+#       - latency_p99_ms: 99th percentile latency threshold
+#       - error_rate_target: Maximum acceptable error rate
+#       - window_minutes: Time window for SLO evaluation
+
+services:
+  # A typical web API with high availability requirements
+  - name: "API Gateway"
+    url: "https://httpbin.org/get"
+    timeout_seconds: 5
+    slo:
+      availability_target: 0.999    # 99.9% = "three nines"
+      latency_p99_ms: 500           # p99 under 500ms
+      error_rate_target: 0.001      # <0.1% errors
+      window_minutes: 30            # 30-minute rolling window
+
+  # A critical payment service with strict requirements
+  - name: "Payment Service"
+    url: "https://httpbin.org/delay/1"
+    timeout_seconds: 5
+    slo:
+      availability_target: 0.9999   # 99.99% = "four nines"
+      latency_p99_ms: 2000          # 2s acceptable for payments
+      error_rate_target: 0.0001     # <0.01% errors
+      window_minutes: 30
+
+  # A user-facing service with moderate requirements
+  - name: "User Service"
+    url: "https://httpbin.org/status/200"
+    timeout_seconds: 3
+    slo:
+      availability_target: 0.99     # 99% = "two nines"
+      latency_p99_ms: 300
+      error_rate_target: 0.01       # <1% errors
+      window_minutes: 15
+
+  # Intentionally failing service (for testing alerts)
+  - name: "Flaky External API"
+    url: "https://httpbin.org/status/500"
+    timeout_seconds: 3
+    slo:
+      availability_target: 0.95     # 95% availability
+      latency_p99_ms: 1000
+      error_rate_target: 0.05       # <5% errors
+      window_minutes: 10
+
+# =============================================================================
+# ALERTING CONFIGURATION
+# =============================================================================
+# Burn rate thresholds determine when alerts fire.
+#
+# BURN RATE EXPLAINED:
+# - burn_rate = actual_error_rate / allowed_error_rate
+# - A burn rate of 1.0 means consuming budget at exactly sustainable rate
+# - A burn rate of 14.4 means 30-day budget exhausted in ~2 days
+#
+# MULTI-WINDOW ALERTING:
+# We check burn rate over both short and long windows.
+# Alert only when BOTH windows exceed threshold.
+# This prevents alerting on brief spikes that don't threaten the SLO.
+
+alerting:
+  burn_rate_thresholds:
+    critical: 14.4    # Budget exhausted in ~2 days → immediate action
+    warning: 6.0      # Budget exhausted in ~5 days → investigate soon
+
+  # Multi-window configurations
+  windows:
+    - name: "fast_burn"
+      short_window_minutes: 5
+      long_window_minutes: 60
+      burn_rate_threshold: 14.4
+
+    - name: "slow_burn"
+      short_window_minutes: 30
+      long_window_minutes: 360
+      burn_rate_threshold: 6.0
+
+

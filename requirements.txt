@@ -1,0 +1,17 @@
+# Service Reliability Monitoring Tool
+# ===================================
+# Dependencies for SRE monitoring implementation
+
+# HTTP client for health checks
+requests>=2.31.0
+
+# YAML configuration parsing
+pyyaml>=6.0
+
+# Statistical calculations (percentiles)
+numpy>=1.24.0
+
+# Colored console output for alerts
+colorama>=0.4.6
+
+
